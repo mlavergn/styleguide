@@ -34,6 +34,11 @@ ZIG_DIRS ?= src cli web
 # the caches are never walked.
 ZIG_FILES ?= $(wildcard build.zig) $(if $(wildcard $(ZIG_DIRS)),$(shell find $(wildcard $(ZIG_DIRS)) -name '*.zig' | sort))
 
+# The zlint configuration. A project whose names must follow another code
+# base (a port keeping its upstream's C names) points this at its own copy,
+# e.g. `ZLINT_CONFIG := zlint.json`, differing only in rule options.
+ZLINT_CONFIG ?= $(STYLE_ROOT)/zlint.json
+
 # Sources formatted but never linted, e.g. `LINT_EXCLUDE := src/c_api.zig`.
 LINT_EXCLUDE ?=
 
@@ -82,10 +87,10 @@ validate: clean format lint build test
 format:
 	zig fmt $(FORMAT_FILES)
 
-# Lint the Zig sources against $(STYLE_ROOT)/zlint.json. Warnings are errors.
+# Lint the Zig sources against $(ZLINT_CONFIG). Warnings are errors.
 # zlintpre exits 0 even when it reports failures, so its summary is checked.
 lint:
-	@printf '%s\n' $(LINT_FILES) | zlint -c $(STYLE_ROOT) -S --deny-warnings
+	@printf '%s\n' $(LINT_FILES) | zlint -c $(ZLINT_CONFIG) -S --deny-warnings
 
 # Pin zigbuildx in build.zig.zon to its newest release, through its
 # zigbuildx-pin step (zigbuildx 4.1.0 or later); a project without one is told how to get it.
