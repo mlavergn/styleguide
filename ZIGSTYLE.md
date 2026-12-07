@@ -61,11 +61,16 @@ const mem = std.mem;                                // WRONG — shortener
 const found = std.mem.find(u8, haystack, needle);   // CORRECT — explicit path
 ```
 
-- B.4.b. **Import through the barrel** — import types via the local `module.zig`, never sibling files directly; the import name reflects the package role (`mod` for library, `cli` for CLI). `module.zig` re-exports every public type from its directory plus external deps; the CLI entry point imports both the library and its local CLI barrel.
+- B.4.b. **Import through the barrel** — import types via the local `module.zig`, never sibling files directly; the import name reflects the package role (`mod` for library, `cli` for CLI). `module.zig` re-exports every public type from its directory plus external deps; the CLI entry point imports both the library and its local CLI barrel. In a sub-package barrel, import the parent barrel once under the same role name (`mod`, never the package's own name) and re-export through it; never repeat the `@import` per line.
 
 ```zig
 const mod = @import("module.zig");            // CORRECT — barrel
 const claims_mod = @import("claims.zig");     // WRONG — direct file import
+
+// src/nodes/module.zig — a sub-package barrel
+const mod = @import("../module.zig");         // CORRECT — parent barrel, imported once
+pub const Pipeline = mod.Pipeline;            // CORRECT — re-exported through it
+pub const Observer = @import("../module.zig").Observer;   // WRONG — import repeated per line
 ```
 
 - B.4.c. Prefer `std.Io` over `std.posix` — avoid `std.posix` unless irreplaceable, reaching for the corresponding `std.Io` API first.
