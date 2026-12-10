@@ -61,16 +61,36 @@ const mem = std.mem;                                // WRONG — shortener
 const found = std.mem.find(u8, haystack, needle);   // CORRECT — explicit path
 ```
 
-- B.4.b. **Import through the barrel** — import types via the local `module.zig`, never sibling files directly; the import name reflects the package role (`mod` for library, `cli` for CLI). `module.zig` re-exports every public type from its directory plus external deps; the CLI entry point imports both the library and its local CLI barrel. In a sub-package barrel, import the parent barrel once under the same role name (`mod`, never the package's own name) and re-export through it; never repeat the `@import` per line.
+- B.4.b. **Import through the barrel** — import types via a `module.zig` barrel, never sibling files directly. Within a module the barrel is always `mod`, in a library and a front end alike. Another package (the library a CLI or app uses) is imported under its package name and its types spelled in full from its root (`zigsecrets.store.SecretStore`), so every use shows where it came from. `module.zig` re-exports every public type from its own directory plus external deps, never another barrel's types.
 
 ```zig
 const mod = @import("module.zig");            // CORRECT — barrel
 const claims_mod = @import("claims.zig");     // WRONG — direct file import
 
-// src/nodes/module.zig — a sub-package barrel
-const mod = @import("../module.zig");         // CORRECT — parent barrel, imported once
-pub const Pipeline = mod.Pipeline;            // CORRECT — re-exported through it
-pub const Observer = @import("../module.zig").Observer;   // WRONG — import repeated per line
+// cli/script.zig — the CLI module, using the zigsecrets library
+const mod = @import("module.zig");            // CORRECT — the CLI module: mod.Invocation
+const zigsecrets = @import("zigsecrets");     // CORRECT — the library, by its package name: zigsecrets.store.SecretStore
+const cli = @import("module.zig");            // WRONG — its own module named for its role
+const mod = @import("zigsecrets");            // WRONG — another package under mod
+```
+
+  **Sub-modules are namespaces.** A sub-directory's `module.zig` defines a module of its own. Inside it, `mod` is that module, never named for its directory. A parent barrel exposes each sub-module as a namespace named for its directory, never its types one by one. Code upstream reaches a sub-module by that name. Code in a sub-module that needs any other module paths up to the root barrel, one `../` per level, imports it under the package's name, and namespaces back down from there, so every downstream use of an upstream module shows its full namespace and where it came from (`zigsecrets.crypto.Cipher`, not `Cipher`); never reach around the root to a sibling's barrel, and never import the package by its module name from inside it.
+
+```zig
+// src/module.zig — the package root, upstream of src/store/
+pub const store = @import("store/module.zig");              // CORRECT — a namespace: zigsecrets.store.Envelope
+pub const Envelope = @import("store/module.zig").Envelope;   // WRONG — a sub-module's type re-exported flat
+
+// src/store/envelope.zig — in the store module, needing the crypto module
+const mod = @import("module.zig");                // CORRECT — the module being defined: mod.SecretMap
+const zigsecrets = @import("../module.zig");      // CORRECT — up to the root, then down: zigsecrets.crypto.Cipher
+const store = @import("module.zig");              // WRONG — its own module named for its directory
+const crypto = @import("../crypto/module.zig");   // WRONG — reaches around the root to a sibling
+const zigsecrets = @import("zigsecrets");         // WRONG — the package imported as a module from inside itself
+const sealed = try mod.crypto.Cipher.encrypt(allocator, io, plain, key);   // WRONG — a sibling reached through its own barrel
+
+// src/foo/bar/baz.zig — two levels down, needing the foo module
+const zigsecrets = @import("../../module.zig");   // CORRECT — up to the root, then down: zigsecrets.foo.X
 ```
 
 - B.4.c. Prefer `std.Io` over `std.posix` — avoid `std.posix` unless irreplaceable, reaching for the corresponding `std.Io` API first.
@@ -251,4 +271,4 @@ test "parser" {
 }
 ```
 
-- E.4.b. `module.zig` uses `refAllDecls` so re-exported modules have their tests discovered: `test { std.testing.refAllDecls(@This()); }`.
+- E.4.b. `module.zig` uses `refAllDecls` so re-exported modules have their tests discovered: `test { std.testing.refAllDecls(@This()); }`. A parent barrel also references each sub-module namespace (`std.testing.refAllDecls(store);`), so every sub-module's tests run.

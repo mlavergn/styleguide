@@ -37,7 +37,7 @@ ZIG_FILES ?= $(wildcard build.zig) $(if $(wildcard $(ZIG_DIRS)),$(shell find $(w
 # The zlint configuration. A project whose names must follow another code
 # base (a port keeping its upstream's C names) points this at its own copy,
 # e.g. `ZLINT_CONFIG := zlint.json`, differing only in rule options.
-ZLINT_CONFIG ?= $(STYLE_ROOT)/zlint.json
+ZLINT_CONFIG ?= $(STYLE_ROOT)
 
 # Sources formatted but never linted, e.g. `LINT_EXCLUDE := src/c_api.zig`.
 LINT_EXCLUDE ?=
